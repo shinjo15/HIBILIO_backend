@@ -6,7 +6,7 @@ namespace Src\ListeningContent\Application\UseCase\Query\GetAccountListeningCont
 
 final readonly class GetAccountListeningContentsOutput implements GetAccountListeningContentsOutputPort
 {
-    /** @param list<array{listening_content_identifier: string, url: string}> $items */
+    /** @param list<array{listening_content_identifier: string, url: string, title: ?string}> $items */
     public function __construct(private array $items) {}
 
     public function items(): array

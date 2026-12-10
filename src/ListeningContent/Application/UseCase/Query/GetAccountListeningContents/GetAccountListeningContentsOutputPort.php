@@ -6,6 +6,6 @@ namespace Src\ListeningContent\Application\UseCase\Query\GetAccountListeningCont
 
 interface GetAccountListeningContentsOutputPort
 {
-    /** @return list<array{listening_content_identifier: string, url: string}> */
+    /** @return list<array{listening_content_identifier: string, url: string, title: ?string}> */
     public function items(): array;
 }

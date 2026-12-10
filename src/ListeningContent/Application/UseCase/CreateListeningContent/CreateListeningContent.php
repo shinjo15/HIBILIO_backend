@@ -16,6 +16,6 @@ final readonly class CreateListeningContent implements CreateListeningContentInt
 
     public function execute(CreateListeningContentInputPort $input): void
     {
-        $this->repository->save($this->factory->create($input->accountIdentifier(), $input->url()));
+        $this->repository->save($this->factory->create($input->accountIdentifier(), $input->url(), $input->title()));
     }
 }

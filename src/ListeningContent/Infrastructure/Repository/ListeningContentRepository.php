@@ -16,6 +16,7 @@ final class ListeningContentRepository implements ListeningContentRepositoryInte
             'listening_content_identifier' => $content->identifier()->value(),
             'account_identifier' => $content->accountIdentifier()->value(),
             'url' => $content->url()->value(),
+            'title' => $content->title()?->value(),
         ]);
     }
 }

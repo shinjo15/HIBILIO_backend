@@ -68,6 +68,45 @@ final class CreateListeningContentActionTest extends TestCase
         $this->assertDatabaseCount('listening_contents', 2);
     }
 
+    public function test_titles_are_saved_per_registration_and_returned_in_both_lists(): void
+    {
+        $url = 'https://example.com/audio';
+        $titles = ['朝の聞き流し', '夜の聞き流し'];
+        $this->withSession(['account_identifier' => self::USER]);
+
+        foreach ($titles as $title) {
+            $this->postJson('/api/my/listening-contents', ['url' => $url, 'title' => $title])->assertNoContent();
+        }
+        $this->postJson('/api/my/listening-contents', ['url' => $url])->assertNoContent();
+
+        $mine = $this->getJson('/api/my/listening-contents')->assertOk()->assertJsonCount(3, 'items');
+        $items = $mine->json('items');
+        $this->assertCount(3, array_unique(array_column($items, 'listening_content_identifier')));
+        $this->assertEqualsCanonicalizing([...$titles, null], array_column($items, 'title'));
+        foreach ($items as $item) {
+            $this->assertSame($url, $item['url']);
+            $this->assertDatabaseHas('listening_contents', [...$item, 'account_identifier' => self::USER]);
+        }
+
+        $this->withSession(['account_identifier' => self::OTHER])
+            ->getJson('/api/accounts/'.self::USER.'/listening-contents')
+            ->assertOk()
+            ->assertExactJson(['items' => $items]);
+    }
+
+    public function test_rejects_non_string_titles_without_saving(): void
+    {
+        $this->withSession(['account_identifier' => self::USER]);
+
+        foreach ([123, true, ['title'], (object) ['name' => 'title']] as $title) {
+            $this->postJson('/api/my/listening-contents', ['url' => 'https://example.com/audio', 'title' => $title])
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.title', ['コンテンツのタイトルは文字列で入力してください。']);
+        }
+
+        $this->assertDatabaseCount('listening_contents', 0);
+    }
+
     public function test_rejects_missing_and_invalid_urls_without_saving(): void
     {
         foreach ([[], ['url' => ''], ['url' => 'not-a-url'], ['url' => 'https://'], ['url' => 123], ['url' => []]] as $payload) {

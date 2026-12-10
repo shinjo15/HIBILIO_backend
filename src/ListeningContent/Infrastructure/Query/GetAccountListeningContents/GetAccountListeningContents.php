@@ -47,10 +47,11 @@ final class GetAccountListeningContents implements GetAccountListeningContentsIn
         $items = $contents
             ->orderBy('listening_contents.created_at')
             ->orderBy('listening_contents.listening_content_identifier')
-            ->get(['listening_contents.listening_content_identifier', 'listening_contents.url'])
+            ->get(['listening_contents.listening_content_identifier', 'listening_contents.url', 'listening_contents.title'])
             ->map(static fn (object $content): array => [
                 'listening_content_identifier' => $content->listening_content_identifier,
                 'url' => $content->url,
+                'title' => $content->title,
             ])->all();
 
         return new GetAccountListeningContentsOutput($items);
