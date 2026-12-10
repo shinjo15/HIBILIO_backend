@@ -71,7 +71,7 @@ final class CreateListeningContentActionTest extends TestCase
     public function test_titles_are_saved_per_registration_and_returned_in_both_lists(): void
     {
         $url = 'https://example.com/audio';
-        $titles = ['朝の聞き流し', '夜の聞き流し'];
+        $titles = [str_repeat('音', 50), '夜の聞き流し'];
         $this->withSession(['account_identifier' => self::USER]);
 
         foreach ($titles as $title) {
@@ -103,6 +103,16 @@ final class CreateListeningContentActionTest extends TestCase
                 ->assertUnprocessable()
                 ->assertJsonPath('errors.title', ['コンテンツのタイトルは文字列で入力してください。']);
         }
+
+        $this->assertDatabaseCount('listening_contents', 0);
+    }
+
+    public function test_rejects_titles_longer_than_50_characters_without_saving(): void
+    {
+        $this->withSession(['account_identifier' => self::USER])
+            ->postJson('/api/my/listening-contents', ['url' => 'https://example.com/audio', 'title' => str_repeat('音', 51)])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.title', ['コンテンツのタイトルは50文字以内で入力してください。']);
 
         $this->assertDatabaseCount('listening_contents', 0);
     }

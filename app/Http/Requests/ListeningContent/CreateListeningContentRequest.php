@@ -26,13 +26,16 @@ final class CreateListeningContentRequest extends FormRequest
                     $fail('コンテンツのURLは有効な形式である必要があります。');
                 }
             }],
-            'title' => ['nullable', 'string'],
+            'title' => ['bail', 'nullable', 'string', 'max:'.ListeningContentTitle::MAX_LENGTH],
         ];
     }
 
     public function messages(): array
     {
-        return ['title.string' => 'コンテンツのタイトルは文字列で入力してください。'];
+        return [
+            'title.string' => 'コンテンツのタイトルは文字列で入力してください。',
+            'title.max' => 'コンテンツのタイトルは:max文字以内で入力してください。',
+        ];
     }
 
     public function toInput(string $accountIdentifier): CreateListeningContentInput
