@@ -16,5 +16,5 @@ final class ListeningContentModel extends Model
 
     protected $keyType = 'string';
 
-    protected $fillable = ['listening_content_identifier', 'account_identifier', 'url'];
+    protected $fillable = ['listening_content_identifier', 'account_identifier', 'url', 'title'];
 }

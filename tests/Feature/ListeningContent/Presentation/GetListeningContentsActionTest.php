@@ -58,7 +58,7 @@ final class GetListeningContentsActionTest extends TestCase
         DB::table('listening_contents')->insert(['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'account_identifier' => self::USER, 'url' => 'https://example.com/content']);
         $output = $query->execute(new GetAccountListeningContentsInput(self::USER, self::OTHER));
         $this->assertInstanceOf(GetAccountListeningContentsOutputPort::class, $output);
-        $this->assertSame([['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'url' => 'https://example.com/content']], $output->items());
+        $this->assertSame([['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'url' => 'https://example.com/content', 'title' => null]], $output->items());
 
         DB::table('accounts')->where('account_identifier', self::USER)->update(['visibility' => 'private']);
         $output = $query->execute(new GetAccountListeningContentsInput(self::USER, self::OTHER));
@@ -75,10 +75,10 @@ final class GetListeningContentsActionTest extends TestCase
             ['listening_content_identifier' => 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'account_identifier' => self::OTHER, 'url' => 'https://example.com/other'],
         ]);
         $mine = ['items' => [
-            ['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'url' => 'https://example.com/same'],
-            ['listening_content_identifier' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'url' => 'https://example.com/same'],
+            ['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'url' => 'https://example.com/same', 'title' => null],
+            ['listening_content_identifier' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'url' => 'https://example.com/same', 'title' => null],
         ]];
-        $other = ['items' => [['listening_content_identifier' => 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'url' => 'https://example.com/other']]];
+        $other = ['items' => [['listening_content_identifier' => 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'url' => 'https://example.com/other', 'title' => null]]];
         $this->withSession(['account_identifier' => self::USER])->getJson('/api/my/listening-contents')->assertOk()->assertExactJson($mine);
         $this->getJson('/api/accounts/'.self::OTHER.'/listening-contents')->assertOk()->assertExactJson($other);
         $this->getJson('/api/accounts/'.self::USER.'/listening-contents')->assertOk()->assertExactJson($mine);
@@ -102,21 +102,21 @@ final class GetListeningContentsActionTest extends TestCase
     public function test_private_account_contents_are_hidden_except_from_owner_and_follower(): void
     {
         DB::table('accounts')->where('account_identifier', self::OTHER)->update(['visibility' => 'private']);
-        DB::table('listening_contents')->insert(['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'account_identifier' => self::OTHER, 'url' => 'https://example.com/private']);
+        DB::table('listening_contents')->insert(['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'account_identifier' => self::OTHER, 'url' => 'https://example.com/private', 'title' => '非公開のタイトル']);
         $url = '/api/accounts/'.self::OTHER.'/listening-contents';
         $this->getJson($url)->assertOk()->assertExactJson(['items' => []]);
         $this->withSession(['account_identifier' => self::USER])->getJson($url)->assertOk()->assertExactJson(['items' => []]);
         DB::table('follows')->insert(['following_account_identifier' => self::OTHER, 'followed_account_identifier' => self::USER]);
         $this->getJson($url)->assertOk()->assertExactJson(['items' => []]);
         DB::table('follows')->insert(['following_account_identifier' => self::USER, 'followed_account_identifier' => self::OTHER]);
-        $this->getJson($url)->assertOk()->assertJsonCount(1, 'items');
-        $this->withSession(['account_identifier' => self::OTHER])->getJson('/api/my/listening-contents')->assertOk()->assertJsonCount(1, 'items');
-        $this->getJson($url)->assertOk()->assertJsonCount(1, 'items');
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', '非公開のタイトル');
+        $this->withSession(['account_identifier' => self::OTHER])->getJson('/api/my/listening-contents')->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', '非公開のタイトル');
+        $this->getJson($url)->assertOk()->assertJsonCount(1, 'items')->assertJsonPath('items.0.title', '非公開のタイトル');
     }
 
     public function test_block_in_either_direction_hides_the_target(): void
     {
-        DB::table('listening_contents')->insert(['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'account_identifier' => self::OTHER, 'url' => 'https://example.com/other']);
+        DB::table('listening_contents')->insert(['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'account_identifier' => self::OTHER, 'url' => 'https://example.com/other', 'title' => '聞き流し']);
         DB::table('follows')->insert(['following_account_identifier' => self::USER, 'followed_account_identifier' => self::OTHER]);
         DB::table('accounts')->where('account_identifier', self::OTHER)->update(['visibility' => 'private']);
         foreach ([[self::USER, self::OTHER], [self::OTHER, self::USER]] as [$blocking, $blocked]) {
@@ -178,8 +178,8 @@ final class GetListeningContentsActionTest extends TestCase
             ['listening_content_identifier' => 'cccccccc-cccc-4ccc-8ccc-cccccccccccc', 'account_identifier' => self::USER, 'url' => 'https://example.com/other'],
         ]);
         $this->getJson('/api/accounts/'.self::OTHER.'/listening-contents')->assertOk()->assertExactJson(['items' => [
-            ['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'url' => 'https://example.com/same'],
-            ['listening_content_identifier' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'url' => 'https://example.com/same'],
+            ['listening_content_identifier' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', 'url' => 'https://example.com/same', 'title' => null],
+            ['listening_content_identifier' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'url' => 'https://example.com/same', 'title' => null],
         ]]);
     }
 
