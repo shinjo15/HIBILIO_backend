@@ -176,8 +176,6 @@ use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
 use Src\OpenGraphImage\Application\UseCase\Query\GetOpenGraphImage\GetOpenGraphImageInterface;
 use Src\OpenGraphImage\Infrastructure\Query\GetOpenGraphImage\GetOpenGraphImage;
 use Src\OpenGraphImage\Infrastructure\Service\OpenGraphImageService;
-use Src\OpenGraphImage\Infrastructure\Service\PageNetwork;
-use Src\OpenGraphImage\Infrastructure\Service\PageNetworkInterface;
 use Src\Post\Infrastructure\Factory\PostFactory;
 use Src\Post\Infrastructure\Repository\PostRepository;
 use Src\Report\Application\UseCase\CreateReport\CreateReport;
@@ -339,7 +337,6 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(GetAccountListeningContentsInterface::class, GetAccountListeningContents::class);
         $this->app->bind(GetOpenGraphImageInterface::class, GetOpenGraphImage::class);
         $this->app->bind(OpenGraphImageServiceInterface::class, OpenGraphImageService::class);
-        $this->app->bind(PageNetworkInterface::class, PageNetwork::class);
         $this->app->bind(UpdateAccountProfileInterface::class, UpdateAccountProfile::class);
         $this->app->bind(ChangeAccountStatusInterface::class, ChangeAccountStatus::class);
         $this->app->bind(ChangeAccountVisibilityInterface::class, ChangeAccountVisibility::class);

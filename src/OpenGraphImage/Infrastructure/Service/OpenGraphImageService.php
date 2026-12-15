@@ -9,6 +9,8 @@ use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
 use Src\OpenGraphImage\Application\HttpUrl;
 use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
+use Src\OpenGraphImage\Infrastructure\Http\PageNetwork;
+use Src\OpenGraphImage\Infrastructure\Http\PageResponse;
 
 final readonly class OpenGraphImageService implements OpenGraphImageServiceInterface
 {
@@ -16,7 +18,7 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
 
     private const TIME_BUDGET_NS = 5_000_000_000;
 
-    public function __construct(private PageNetworkInterface $network) {}
+    public function __construct(private PageNetwork $network) {}
 
     public function findImageUrl(HttpUrl $url): ?string
     {

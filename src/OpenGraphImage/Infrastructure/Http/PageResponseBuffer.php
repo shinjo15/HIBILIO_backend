@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Src\OpenGraphImage\Infrastructure\Service;
+namespace Src\OpenGraphImage\Infrastructure\Http;
 
 final class PageResponseBuffer
 {

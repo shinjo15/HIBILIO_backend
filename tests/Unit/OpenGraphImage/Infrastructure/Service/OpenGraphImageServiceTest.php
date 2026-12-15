@@ -7,10 +7,9 @@ namespace Tests\Unit\OpenGraphImage\Infrastructure\Service;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Src\OpenGraphImage\Application\HttpUrl;
-use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
+use Src\OpenGraphImage\Infrastructure\Http\PageNetwork;
+use Src\OpenGraphImage\Infrastructure\Http\PageResponse;
 use Src\OpenGraphImage\Infrastructure\Service\OpenGraphImageService;
-use Src\OpenGraphImage\Infrastructure\Service\PageNetworkInterface;
-use Src\OpenGraphImage\Infrastructure\Service\PageResponse;
 
 final class OpenGraphImageServiceTest extends TestCase
 {
@@ -20,7 +19,7 @@ final class OpenGraphImageServiceTest extends TestCase
     {
         $url = HttpUrl::parse('https://page.example/article');
         $this->assertNotNull($url);
-        $network = $this->createMock(PageNetworkInterface::class);
+        $network = $this->createMock(PageNetwork::class);
         $deadline = null;
         $network->expects($this->exactly(2))->method('resolve')->willReturnCallback(
             function (string $host, int $lookupDeadline) use (&$deadline, $imageAddress): array {
@@ -47,11 +46,6 @@ final class OpenGraphImageServiceTest extends TestCase
             },
         );
 
-        $this->assertSame($imageUrl, $this->service($network)->findImageUrl($url));
-    }
-
-    private function service(PageNetworkInterface $network): OpenGraphImageServiceInterface
-    {
-        return new OpenGraphImageService($network);
+        $this->assertSame($imageUrl, (new OpenGraphImageService($network))->findImageUrl($url));
     }
 }

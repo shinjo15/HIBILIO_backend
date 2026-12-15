@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Src\OpenGraphImage\Infrastructure\Service;
+namespace Src\OpenGraphImage\Infrastructure\Http;
 
 use Src\OpenGraphImage\Application\HttpUrl;
 use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
-final class PageNetwork implements PageNetworkInterface
+class PageNetwork
 {
     private const DNS_QUERY = <<<'PHP'
         $records = @dns_get_record($argv[1], DNS_A | DNS_AAAA);
@@ -27,6 +27,7 @@ final class PageNetwork implements PageNetworkInterface
         echo json_encode($addresses);
         PHP;
 
+    /** @return list<string> */
     public function resolve(string $host, int $deadline): array
     {
         $timeLeft = min(2.0, ($deadline - hrtime(true)) / 1_000_000_000);

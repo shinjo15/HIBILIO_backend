@@ -9,8 +9,9 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
 use Src\OpenGraphImage\Application\HttpUrl;
-use Src\OpenGraphImage\Infrastructure\Service\PageNetworkInterface;
-use Src\OpenGraphImage\Infrastructure\Service\PageResponse;
+use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
+use Src\OpenGraphImage\Infrastructure\Http\PageNetwork;
+use Src\OpenGraphImage\Infrastructure\Http\PageResponse;
 use Tests\TestCase;
 
 final class GetOpenGraphImageActionTest extends TestCase
@@ -71,10 +72,24 @@ final class GetOpenGraphImageActionTest extends TestCase
         $this->postJson('/api/open-graph-image', ['url' => '/invalid/11'])->assertTooManyRequests();
     }
 
+    #[TestWith(['https://images.example/cover.jpg'])]
+    #[TestWith([null])]
+    public function test_returns_the_service_result(?string $imageUrl): void
+    {
+        $this->authenticateAccount();
+        $this->mock(OpenGraphImageServiceInterface::class)
+            ->shouldReceive('findImageUrl')
+            ->withArgs(fn (HttpUrl $url) => $url->value === 'https://page.example/article')
+            ->once()->andReturn($imageUrl);
+
+        $this->postJson('/api/open-graph-image', ['url' => 'https://page.example/article'])
+            ->assertOk()->assertExactJson(['image_url' => $imageUrl]);
+    }
+
     public function test_returns_the_image_resolved_against_the_final_page_without_fetching_it(): void
     {
         $this->authenticateAccount();
-        $network = $this->mock(PageNetworkInterface::class);
+        $network = $this->mock(PageNetwork::class);
         $network->shouldReceive('resolve')->with('page.example', \Mockery::type('int'))->once()->andReturn(['93.184.216.34']);
         $network->shouldReceive('resolve')->with('another.example', \Mockery::type('int'))->twice()->andReturn(['1.1.1.1', '2606:4700::1111']);
         $network->shouldReceive('get')->withArgs(fn (HttpUrl $url, string $ip) => $url->value === 'https://page.example/article' && $ip === '93.184.216.34')
@@ -92,7 +107,7 @@ final class GetOpenGraphImageActionTest extends TestCase
     public function test_returns_null_when_the_page_does_not_supply_an_image(?int $status): void
     {
         $this->authenticateAccount();
-        $network = $this->mock(PageNetworkInterface::class);
+        $network = $this->mock(PageNetwork::class);
         $network->shouldReceive('resolve')->once()->andReturn(['93.184.216.34']);
         $network->shouldReceive('get')->once()->andReturn($status === null ? null : new PageResponse($status, ['content-type' => 'text/html'], '<title>No image</title>'));
 
@@ -111,7 +126,7 @@ final class GetOpenGraphImageActionTest extends TestCase
     public function test_rejects_the_entire_dns_result_when_one_address_is_not_public(string $address): void
     {
         $this->authenticateAccount();
-        $network = $this->mock(PageNetworkInterface::class);
+        $network = $this->mock(PageNetwork::class);
         $network->shouldReceive('resolve')->once()->andReturn(['93.184.216.34', $address]);
         $network->shouldNotReceive('get');
 
@@ -124,7 +139,7 @@ final class GetOpenGraphImageActionTest extends TestCase
     public function test_validates_the_dns_of_redirects_and_images(int $status, array $headers, string $html): void
     {
         $this->authenticateAccount();
-        $network = $this->mock(PageNetworkInterface::class);
+        $network = $this->mock(PageNetwork::class);
         $network->shouldReceive('resolve')->with('page.example', \Mockery::type('int'))->once()->andReturn(['93.184.216.34']);
         $network->shouldReceive('resolve')->with('restricted.example', \Mockery::type('int'))->once()->andReturn(['10.0.0.1']);
         $network->shouldReceive('get')->once()->andReturn(new PageResponse($status, $headers, $html));
@@ -136,7 +151,7 @@ final class GetOpenGraphImageActionTest extends TestCase
     public function test_stops_after_three_redirects(): void
     {
         $this->authenticateAccount();
-        $network = $this->mock(PageNetworkInterface::class);
+        $network = $this->mock(PageNetwork::class);
         $network->shouldReceive('resolve')->times(4)->andReturn(['93.184.216.34']);
         $network->shouldReceive('get')->times(4)->andReturn(new PageResponse(302, ['location' => '/next'], ''));
 
