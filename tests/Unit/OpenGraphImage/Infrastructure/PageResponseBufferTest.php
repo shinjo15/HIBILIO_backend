@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\OpenGraphImage\Infrastructure;
 
 use PHPUnit\Framework\TestCase;
-use Src\OpenGraphImage\Infrastructure\PageResponseBuffer;
+use Src\OpenGraphImage\Infrastructure\Service\PageResponseBuffer;
 
 final class PageResponseBufferTest extends TestCase
 {

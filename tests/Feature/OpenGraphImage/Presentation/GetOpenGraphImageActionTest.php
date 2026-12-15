@@ -9,8 +9,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\TestWith;
 use Src\OpenGraphImage\Application\HttpUrl;
-use Src\OpenGraphImage\Infrastructure\PageNetworkInterface;
-use Src\OpenGraphImage\Infrastructure\PageResponse;
+use Src\OpenGraphImage\Infrastructure\Service\PageNetworkInterface;
+use Src\OpenGraphImage\Infrastructure\Service\PageResponse;
 use Tests\TestCase;
 
 final class GetOpenGraphImageActionTest extends TestCase

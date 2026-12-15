@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Src\OpenGraphImage\Infrastructure;
+namespace Src\OpenGraphImage\Infrastructure\Service;
 
 final readonly class PageResponse
 {
