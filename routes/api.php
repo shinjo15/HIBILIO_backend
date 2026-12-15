@@ -46,6 +46,7 @@ use App\Http\Actions\Notification\GetAnnouncementsAction;
 use App\Http\Actions\Notification\GetMyNotificationsAction;
 use App\Http\Actions\Notification\GetMyUnreadNotificationCountAction;
 use App\Http\Actions\Notification\MarkPersonalNotificationAsReadAction;
+use App\Http\Actions\OpenGraphImage\GetOpenGraphImageAction;
 use App\Http\Actions\Report\CreateReportAction;
 use App\Http\Actions\Routine\CreateRoutineAction;
 use App\Http\Actions\Routine\GetCustomizedRoutinesAction;
@@ -70,6 +71,7 @@ use App\Http\Actions\Tag\GetPopularTagsAction;
 use App\Http\Actions\Tag\GetTagsAction;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware('web')->group(static function (): void {
@@ -88,6 +90,10 @@ Route::middleware('web')->group(static function (): void {
     Route::get('/my/account', GetMyAccountAction::class);
     Route::post('/my/listening-contents', CreateListeningContentAction::class);
     Route::get('/my/listening-contents', GetMyListeningContentsAction::class);
+    // This route has no parameters. Leaving bindings enabled would move the throttle ahead of CSRF.
+    Route::post('/open-graph-image', GetOpenGraphImageAction::class)
+        ->withoutMiddleware(SubstituteBindings::class)
+        ->middleware('throttle:open-graph-image');
     Route::get('/my/following', GetMyFollowingAccountsAction::class);
     Route::get('/my/blocks', GetMyBlocksAction::class);
     Route::get('/my/follow-requests', GetReceivedFollowRequestsAction::class);

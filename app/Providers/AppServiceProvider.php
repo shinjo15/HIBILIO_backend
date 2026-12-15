@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Support\LaravelUuidServices;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -172,6 +173,10 @@ use Src\Notification\Infrastructure\Query\GetAnnouncements\GetAnnouncements;
 use Src\Notification\Infrastructure\Query\GetMyNotifications\GetMyNotifications;
 use Src\Notification\Infrastructure\Query\GetMyUnreadNotificationCount\GetMyUnreadNotificationCount;
 use Src\Notification\Infrastructure\Repository\PersonalNotificationRepository;
+use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
+use Src\OpenGraphImage\Application\UseCase\Query\GetOpenGraphImage\GetOpenGraphImageInterface;
+use Src\OpenGraphImage\Infrastructure\Query\GetOpenGraphImage\GetOpenGraphImage;
+use Src\OpenGraphImage\Infrastructure\Service\OpenGraphImageService;
 use Src\Post\Infrastructure\Factory\PostFactory;
 use Src\Post\Infrastructure\Repository\PostRepository;
 use Src\Report\Application\UseCase\CreateReport\CreateReport;
@@ -331,6 +336,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(ListeningContentRepositoryInterface::class, ListeningContentRepository::class);
         $this->app->bind(CreateListeningContentInterface::class, CreateListeningContent::class);
         $this->app->bind(GetAccountListeningContentsInterface::class, GetAccountListeningContents::class);
+        $this->app->bind(GetOpenGraphImageInterface::class, GetOpenGraphImage::class);
+        $this->app->bind(OpenGraphImageServiceInterface::class, OpenGraphImageService::class);
         $this->app->bind(UpdateAccountProfileInterface::class, UpdateAccountProfile::class);
         $this->app->bind(ChangeAccountStatusInterface::class, ChangeAccountStatus::class);
         $this->app->bind(ChangeAccountVisibilityInterface::class, ChangeAccountVisibility::class);
@@ -450,5 +457,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(3)->by('account:'.(string) $request->session()->get('account_identifier'));
         });
 
+        RateLimiter::for('open-graph-image', static function (Request $request): Limit|JsonResponse {
+            $accountIdentifier = app(AuthServiceInterface::class)->accountIdentifier();
+            if ($accountIdentifier === null) {
+                return new JsonResponse([], 401);
+            }
+
+            return Limit::perMinute(10)->by($accountIdentifier)->response(
+                static fn (Request $request, array $headers): JsonResponse => new JsonResponse([], 429, $headers),
+            );
+        });
     }
 }
