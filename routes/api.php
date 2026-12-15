@@ -41,7 +41,6 @@ use App\Http\Actions\Like\GetAccountLikedRoutinePostsAction;
 use App\Http\Actions\Like\GetMyLikedRoutinePostsAction;
 use App\Http\Actions\Like\RemoveLikeAction;
 use App\Http\Actions\ListeningContent\CreateListeningContentAction;
-use App\Http\Actions\ListeningContent\GetAccountListeningContentsAction;
 use App\Http\Actions\ListeningContent\GetMyListeningContentsAction;
 use App\Http\Actions\Notification\GetAnnouncementsAction;
 use App\Http\Actions\Notification\GetMyNotificationsAction;
@@ -83,7 +82,6 @@ Route::middleware('web')->group(static function (): void {
     Route::get('/accounts/{account_identifier}', GetAccountDetailsAction::class);
     Route::get('/accounts/{account_identifier}/following', GetAccountFollowingAccountsAction::class)->whereUuid('account_identifier');
     Route::get('/accounts/{account_identifier}/likes', GetAccountLikedRoutinePostsAction::class);
-    Route::get('/accounts/{account_identifier}/listening-contents', GetAccountListeningContentsAction::class)->whereUuid('account_identifier');
     Route::get('/accounts/{account_identifier}/posts', GetAccountPostsAction::class);
     Route::get('/accounts/{account_identifier}/routines', GetAccountRoutinePostsAction::class)->whereUuid('account_identifier');
     Route::get('/accounts/{account_identifier}/routine-executions', GetAccountRoutineExecutionsAction::class);

@@ -68,7 +68,7 @@ final class CreateListeningContentActionTest extends TestCase
         $this->assertDatabaseCount('listening_contents', 2);
     }
 
-    public function test_titles_are_saved_per_registration_and_returned_in_both_lists(): void
+    public function test_titles_are_saved_per_registration_and_returned_in_my_list(): void
     {
         $url = 'https://example.com/audio';
         $titles = [str_repeat('音', 50), '夜の聞き流し'];
@@ -87,11 +87,6 @@ final class CreateListeningContentActionTest extends TestCase
             $this->assertSame($url, $item['url']);
             $this->assertDatabaseHas('listening_contents', [...$item, 'account_identifier' => self::USER]);
         }
-
-        $this->withSession(['account_identifier' => self::OTHER])
-            ->getJson('/api/accounts/'.self::USER.'/listening-contents')
-            ->assertOk()
-            ->assertExactJson(['items' => $items]);
     }
 
     public function test_rejects_non_string_titles_without_saving(): void
