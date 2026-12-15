@@ -8,11 +8,9 @@ use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
 use Src\OpenGraphImage\Application\HttpUrl;
 use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
-use Src\OpenGraphImage\Infrastructure\Service\OpenGraphImageParser;
 use Src\OpenGraphImage\Infrastructure\Service\OpenGraphImageService;
 use Src\OpenGraphImage\Infrastructure\Service\PageNetworkInterface;
 use Src\OpenGraphImage\Infrastructure\Service\PageResponse;
-use Src\OpenGraphImage\Infrastructure\Service\PublicPageFetcher;
 
 final class OpenGraphImageServiceTest extends TestCase
 {
@@ -54,6 +52,6 @@ final class OpenGraphImageServiceTest extends TestCase
 
     private function service(PageNetworkInterface $network): OpenGraphImageServiceInterface
     {
-        return new OpenGraphImageService(new PublicPageFetcher($network), new OpenGraphImageParser);
+        return new OpenGraphImageService($network);
     }
 }
