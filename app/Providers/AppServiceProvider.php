@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Support\LaravelUuidServices;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -456,5 +457,15 @@ class AppServiceProvider extends ServiceProvider
             return Limit::perHour(3)->by('account:'.(string) $request->session()->get('account_identifier'));
         });
 
+        RateLimiter::for('open-graph-image', static function (Request $request): Limit|JsonResponse {
+            $accountIdentifier = app(AuthServiceInterface::class)->accountIdentifier();
+            if ($accountIdentifier === null) {
+                return new JsonResponse([], 401);
+            }
+
+            return Limit::perMinute(10)->by($accountIdentifier)->response(
+                static fn (Request $request, array $headers): JsonResponse => new JsonResponse([], 429, $headers),
+            );
+        });
     }
 }
