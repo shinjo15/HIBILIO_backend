@@ -7,8 +7,8 @@ namespace Tests\Feature\OpenGraphImage\Presentation;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\TestWith;
-use Src\OpenGraphImage\Application\HttpUrl;
 use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
 use Tests\TestCase;
 
@@ -75,13 +75,25 @@ final class GetOpenGraphImageActionTest extends TestCase
     public function test_returns_the_service_result(?string $imageUrl): void
     {
         $this->authenticateAccount();
+        $url = 'HTTPS://PAGE.EXAMPLE.:443/article';
         $this->mock(OpenGraphImageServiceInterface::class)
             ->shouldReceive('findImageUrl')
-            ->withArgs(fn (HttpUrl $url) => $url->value === 'https://page.example/article')
+            ->with($url)
             ->once()->andReturn($imageUrl);
 
-        $this->postJson('/api/open-graph-image', ['url' => 'https://page.example/article'])
+        $this->postJson('/api/open-graph-image', ['url' => $url])
             ->assertOk()->assertExactJson(['image_url' => $imageUrl]);
+    }
+
+    public function test_converts_the_service_invalid_url_exception_to_a_validation_error(): void
+    {
+        $this->authenticateAccount();
+        $this->mock(OpenGraphImageServiceInterface::class)
+            ->shouldReceive('findImageUrl')->with('/article')->once()
+            ->andThrow(new InvalidArgumentException('Invalid HTTP URL.'));
+
+        $this->postJson('/api/open-graph-image', ['url' => '/article'])
+            ->assertUnprocessable()->assertJsonValidationErrors('url');
     }
 
     public function test_the_real_service_returns_null_for_a_non_public_address(): void

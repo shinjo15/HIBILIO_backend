@@ -4,9 +4,14 @@ declare(strict_types=1);
 
 namespace Src\OpenGraphImage\Application\Service;
 
-use Src\OpenGraphImage\Application\HttpUrl;
+use InvalidArgumentException;
 
 interface OpenGraphImageServiceInterface
 {
-    public function findImageUrl(HttpUrl $url): ?string;
+    /**
+     * Returns null if the destination is disallowed or no image can be obtained.
+     *
+     * @throws InvalidArgumentException Only if the supplied URL has an invalid HTTP(S) format.
+     */
+    public function findImageUrl(string $url): ?string;
 }

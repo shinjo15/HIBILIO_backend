@@ -7,12 +7,13 @@ namespace Src\OpenGraphImage\Infrastructure\Service;
 use Dom\HTMLDocument;
 use GuzzleHttp\Psr7\Uri;
 use GuzzleHttp\Psr7\UriResolver;
-use Src\OpenGraphImage\Application\HttpUrl;
+use InvalidArgumentException;
 use Src\OpenGraphImage\Application\Service\OpenGraphImageServiceInterface;
 use Symfony\Component\Process\Exception\ExceptionInterface;
 use Symfony\Component\Process\PhpExecutableFinder;
 use Symfony\Component\Process\Process;
 
+/** @phpstan-type ParsedUrl array{value: string, host: string, port: int} */
 final readonly class OpenGraphImageService implements OpenGraphImageServiceInterface
 {
     private const MAX_REDIRECTS = 3;
@@ -39,27 +40,32 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
         echo json_encode($addresses);
         PHP;
 
-    public function findImageUrl(HttpUrl $url): ?string
+    public function findImageUrl(string $url): ?string
     {
+        $page = $this->parseUrl($url);
+        if ($page === null) {
+            throw new InvalidArgumentException('Invalid HTTP URL.');
+        }
+
         $deadline = hrtime(true) + self::TIME_BUDGET_NS;
 
         for ($redirects = 0; $redirects <= self::MAX_REDIRECTS; $redirects++) {
-            $address = $this->resolvePublicAddress($url, $deadline);
+            $address = $this->resolvePublicAddress($page, $deadline);
             if ($address === null) {
                 return null;
             }
 
-            $response = $this->fetchPage($url, $address, $deadline);
+            $response = $this->fetchPage($page, $address, $deadline);
             if ($response === null || hrtime(true) >= $deadline) {
                 return null;
             }
 
             if (! in_array($response['status'], [301, 302, 303, 307, 308], true)) {
-                return $this->extractImage($response, $url, $deadline);
+                return $this->extractImage($response, $page, $deadline);
             }
 
-            $url = $this->resolveReference($url, $response['headers']['location'] ?? '');
-            if ($url === null) {
+            $page = $this->resolveReference($page, $response['headers']['location'] ?? '');
+            if ($page === null) {
                 return null;
             }
         }
@@ -67,8 +73,11 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
         return null;
     }
 
-    /** @param array{status: int, headers: array<string, string>, body: string} $response */
-    private function extractImage(array $response, HttpUrl $page, int $deadline): ?string
+    /**
+     * @param  array{status: int, headers: array<string, string>, body: string}  $response
+     * @param  ParsedUrl  $page
+     */
+    private function extractImage(array $response, array $page, int $deadline): ?string
     {
         $mediaType = strtolower(trim(explode(';', $response['headers']['content-type'] ?? '', 2)[0]));
         if ($response['status'] < 200 || $response['status'] >= 300 || $mediaType !== 'text/html' || $response['body'] === '') {
@@ -83,34 +92,86 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
 
             $image = $this->resolveReference($page, trim($meta->getAttribute('content') ?? '', " \t\r\n\f"));
 
-            return $image !== null && $this->resolvePublicAddress($image, $deadline) !== null ? $image->value : null;
+            return $image !== null && $this->resolvePublicAddress($image, $deadline) !== null ? $image['value'] : null;
         }
 
         return null;
     }
 
-    private function resolveReference(HttpUrl $base, string $reference): ?HttpUrl
+    /** @return ParsedUrl|null */
+    private function parseUrl(string $url): ?array
     {
-        if (! HttpUrl::isValidReference($reference) || $reference[0] === '#') {
+        if (! $this->isValidReference($url) || ! preg_match('~\A(https?)://([^/?#]+)(.*)\z~i', $url, $parts)) {
+            return null;
+        }
+
+        [, $scheme, $authority, $suffix] = $parts;
+        $scheme = strtolower($scheme);
+        $port = $scheme === 'https' ? 443 : 80;
+        if (! preg_match('~\A(\[[0-9a-f:.]+\]|[a-z0-9.-]+)(?::([0-9]+))?\z~i', $authority, $parts)
+            || (isset($parts[2]) && $parts[2] !== (string) $port)) {
+            return null;
+        }
+
+        $authorityHost = strtolower($parts[1]);
+        $host = trim($authorityHost, '[]');
+        if ($authorityHost[0] === '[') {
+            if (! filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                return null;
+            }
+        } elseif (! filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $host = rtrim($host, '.');
+            if (strlen($host) > 253 || ! preg_match('/\A(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?\z/', $host)
+                || ! in_array($authorityHost, [$host, $host.'.'], true)) {
+                return null;
+            }
+            $authorityHost = $host;
+        }
+
+        return ['value' => $scheme.'://'.$authorityHost.$suffix, 'host' => $host, 'port' => $port];
+    }
+
+    private function isValidReference(string $reference): bool
+    {
+        return $reference !== '' && strlen($reference) <= 2048
+            && preg_match("~\\A[a-z0-9._:/?\\#\\[\\]@!$&'()*+,;=%\\~-]+\\z~i", $reference) === 1
+            && ! preg_match('/%(?![0-9a-f]{2})/i', $reference);
+    }
+
+    /**
+     * @param  ParsedUrl  $base
+     * @return ParsedUrl|null
+     */
+    private function resolveReference(array $base, string $reference): ?array
+    {
+        if (! $this->isValidReference($reference) || $reference[0] === '#') {
             return null;
         }
         if (str_starts_with($reference, '//')) {
-            return HttpUrl::parse(explode(':', $base->value, 2)[0].':'.$reference);
+            return $this->parseUrl(explode(':', $base['value'], 2)[0].':'.$reference);
         }
         if (preg_match('/\A[^\/?#]*:/', $reference)) {
-            return HttpUrl::parse($reference);
+            return $this->parseUrl($reference);
         }
 
-        return HttpUrl::parse((string) UriResolver::resolve(new Uri($base->value), new Uri($reference)));
-    }
-
-    private function resolvePublicAddress(HttpUrl $url, int $deadline): ?string
-    {
-        if (hrtime(true) >= $deadline || str_ends_with($url->host, '.localhost') || str_ends_with($url->host, '.local')) {
+        try {
+            $url = (string) UriResolver::resolve(new Uri($base['value']), new Uri($reference));
+        } catch (InvalidArgumentException) {
             return null;
         }
 
-        $addresses = filter_var($url->host, FILTER_VALIDATE_IP) ? [$url->host] : $this->lookupAddresses($url->host, $deadline);
+        return $this->parseUrl($url);
+    }
+
+    /** @param ParsedUrl $url */
+    private function resolvePublicAddress(array $url, int $deadline): ?string
+    {
+        $host = $url['host'];
+        if (hrtime(true) >= $deadline || str_ends_with($host, '.localhost') || str_ends_with($host, '.local')) {
+            return null;
+        }
+
+        $addresses = filter_var($host, FILTER_VALIDATE_IP) ? [$host] : $this->lookupAddresses($host, $deadline);
         foreach ($addresses as $address) {
             if (! $this->isPublicAddress($address)) {
                 return null;
@@ -152,8 +213,8 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
         }
 
         // Native DNS lookup is blocking; run it with a separately enforced deadline.
-        $process = new Process([$php, '-r', self::DNS_QUERY, '--', $host.'.'], timeout: $timeLeft);
         try {
+            $process = new Process([$php, '-r', self::DNS_QUERY, '--', $host.'.'], timeout: $timeLeft);
             if ($process->run() !== 0) {
                 return [];
             }
@@ -164,8 +225,11 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
         return json_decode($process->getOutput(), true) ?? [];
     }
 
-    /** @return array{status: int, headers: array<string, string>, body: string}|null */
-    private function fetchPage(HttpUrl $url, string $ip, int $deadline): ?array
+    /**
+     * @param  ParsedUrl  $url
+     * @return array{status: int, headers: array<string, string>, body: string}|null
+     */
+    private function fetchPage(array $url, string $ip, int $deadline): ?array
     {
         $remainingMs = (int) floor(($deadline - hrtime(true)) / 1_000_000);
         if ($remainingMs <= 0) {
@@ -178,7 +242,7 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
         $body = '';
         $curl = curl_init();
         $options = [
-            CURLOPT_URL => $url->value,
+            CURLOPT_URL => $url['value'],
             CURLOPT_PROTOCOLS_STR => 'http,https',
             CURLOPT_HTTPGET => true,
             CURLOPT_FOLLOWLOCATION => false,
@@ -200,9 +264,9 @@ final readonly class OpenGraphImageService implements OpenGraphImageServiceInter
             },
         ];
 
-        if (! filter_var($url->host, FILTER_VALIDATE_IP)) {
+        if (! filter_var($url['host'], FILTER_VALIDATE_IP)) {
             $address = str_contains($ip, ':') ? '['.$ip.']' : $ip;
-            $options[CURLOPT_RESOLVE] = [sprintf('%s:%d:%s', $url->host, $url->port, $address)];
+            $options[CURLOPT_RESOLVE] = [sprintf('%s:%d:%s', $url['host'], $url['port'], $address)];
         }
 
         if ($curl === false || ! curl_setopt_array($curl, $options) || curl_exec($curl) === false) {

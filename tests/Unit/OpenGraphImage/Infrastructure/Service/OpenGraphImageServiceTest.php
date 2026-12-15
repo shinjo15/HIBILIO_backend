@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Unit\OpenGraphImage\Infrastructure\Service;
 
+use InvalidArgumentException;
 use PHPUnit\Framework\Attributes\PreserveGlobalState;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\Attributes\TestWith;
 use PHPUnit\Framework\TestCase;
-use Src\OpenGraphImage\Application\HttpUrl;
 use Src\OpenGraphImage\Infrastructure\Service\OpenGraphImageService;
 use Tests\Support\OpenGraphImageNetwork;
 
@@ -27,6 +27,17 @@ final class OpenGraphImageServiceTest extends TestCase
     private const IMAGE_HTML = '<meta property="og:image" content="//image.example/cover.jpg">';
 
     private const HTML_HEADERS = ["Content-Type: text/html\r\n", "\r\n"];
+
+    #[TestWith(['/article'])]
+    #[TestWith(['https://page.example:8443/article'])]
+    #[TestWith(['https://page.example/article%'])]
+    public function test_throws_for_an_invalid_input_url_before_using_the_network(string $url): void
+    {
+        OpenGraphImageNetwork::install([], []);
+
+        $this->expectException(InvalidArgumentException::class);
+        (new OpenGraphImageService)->findImageUrl($url);
+    }
 
     #[TestWith(['1.1.1.1', self::IMAGE_URL])]
     #[TestWith(['10.0.0.1', null])]
@@ -96,6 +107,22 @@ final class OpenGraphImageServiceTest extends TestCase
         ));
     }
 
+    #[TestWith(['//image.example:8443/cover.jpg'])]
+    #[TestWith(['/cover.jpg%'])]
+    public function test_returns_null_for_a_malformed_redirect_url(string $reference): void
+    {
+        self::assertNull($this->findImage([self::PAGE_DNS], [[302, ["Location: $reference\r\n", "\r\n"], []]]));
+    }
+
+    #[TestWith(['//image.example:8443/cover.jpg'])]
+    #[TestWith(['/cover.jpg%'])]
+    public function test_returns_null_for_a_malformed_image_url(string $reference): void
+    {
+        $html = '<meta property="og:image" content="'.$reference.'">';
+
+        self::assertNull($this->findImage([self::PAGE_DNS], [[200, self::HTML_HEADERS, [$html]]]));
+    }
+
     public function test_stops_after_three_redirects(): void
     {
         self::assertNull($this->findImage(
@@ -163,10 +190,8 @@ final class OpenGraphImageServiceTest extends TestCase
     private function findImage(array $dns, array $responses): ?string
     {
         OpenGraphImageNetwork::install($dns, $responses);
-        $url = HttpUrl::parse(self::PAGE);
-        self::assertNotNull($url);
 
-        $image = (new OpenGraphImageService)->findImageUrl($url);
+        $image = (new OpenGraphImageService)->findImageUrl(self::PAGE);
 
         self::assertSame([], OpenGraphImageNetwork::$dns, 'Expected DNS lookups were not performed.');
         self::assertSame([], OpenGraphImageNetwork::$responses, 'Expected HTTP requests were not performed.');

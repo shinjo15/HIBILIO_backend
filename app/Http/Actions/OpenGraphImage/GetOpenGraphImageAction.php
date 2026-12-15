@@ -8,7 +8,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Validation\ValidationException;
-use Src\OpenGraphImage\Application\HttpUrl;
+use InvalidArgumentException;
 use Src\OpenGraphImage\Application\UseCase\Query\GetOpenGraphImage\GetOpenGraphImageInput;
 use Src\OpenGraphImage\Application\UseCase\Query\GetOpenGraphImage\GetOpenGraphImageInterface;
 use Src\Shared\Application\Service\AuthServiceInterface;
@@ -29,14 +29,23 @@ final readonly class GetOpenGraphImageAction
             return new JsonResponse([], 429, ['Retry-After' => RateLimiter::availableIn($rateLimitKey)]);
         }
 
-        $input = $request->isJson() ? $request->json('url') : null;
-        $url = is_string($input) ? HttpUrl::parse($input) : null;
-        if ($url === null) {
-            throw ValidationException::withMessages(['url' => __('validation.url', ['attribute' => 'url'])]);
+        $url = $request->isJson() ? $request->json('url') : null;
+        if (! is_string($url)) {
+            throw $this->invalidUrl();
         }
 
-        $output = $this->query->execute(new GetOpenGraphImageInput($url));
+        $input = new GetOpenGraphImageInput($url);
+        try {
+            $output = $this->query->execute($input);
+        } catch (InvalidArgumentException) {
+            throw $this->invalidUrl();
+        }
 
         return new JsonResponse(['image_url' => $output->imageUrl()], 200, ['Cache-Control' => 'no-store']);
+    }
+
+    private function invalidUrl(): ValidationException
+    {
+        return ValidationException::withMessages(['url' => __('validation.url', ['attribute' => 'url'])]);
     }
 }
