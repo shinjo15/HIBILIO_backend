@@ -46,6 +46,7 @@ use App\Http\Actions\Notification\GetAnnouncementsAction;
 use App\Http\Actions\Notification\GetMyNotificationsAction;
 use App\Http\Actions\Notification\GetMyUnreadNotificationCountAction;
 use App\Http\Actions\Notification\MarkPersonalNotificationAsReadAction;
+use App\Http\Actions\OpenGraphImage\GetOpenGraphImageAction;
 use App\Http\Actions\Report\CreateReportAction;
 use App\Http\Actions\Routine\CreateRoutineAction;
 use App\Http\Actions\Routine\GetCustomizedRoutinesAction;
@@ -88,6 +89,7 @@ Route::middleware('web')->group(static function (): void {
     Route::get('/my/account', GetMyAccountAction::class);
     Route::post('/my/listening-contents', CreateListeningContentAction::class);
     Route::get('/my/listening-contents', GetMyListeningContentsAction::class);
+    Route::post('/open-graph-image', GetOpenGraphImageAction::class);
     Route::get('/my/following', GetMyFollowingAccountsAction::class);
     Route::get('/my/blocks', GetMyBlocksAction::class);
     Route::get('/my/follow-requests', GetReceivedFollowRequestsAction::class);
