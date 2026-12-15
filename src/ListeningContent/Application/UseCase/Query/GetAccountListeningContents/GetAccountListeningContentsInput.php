@@ -6,15 +6,10 @@ namespace Src\ListeningContent\Application\UseCase\Query\GetAccountListeningCont
 
 final readonly class GetAccountListeningContentsInput implements GetAccountListeningContentsInputPort
 {
-    public function __construct(private string $accountIdentifier, private ?string $viewerAccountIdentifier) {}
+    public function __construct(private string $accountIdentifier) {}
 
     public function accountIdentifier(): string
     {
         return $this->accountIdentifier;
-    }
-
-    public function viewerAccountIdentifier(): ?string
-    {
-        return $this->viewerAccountIdentifier;
     }
 }

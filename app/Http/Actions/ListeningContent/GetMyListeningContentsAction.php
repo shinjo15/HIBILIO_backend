@@ -20,7 +20,7 @@ final readonly class GetMyListeningContentsAction
             return new JsonResponse([], 401);
         }
 
-        $output = $this->query->execute(new GetAccountListeningContentsInput($accountIdentifier, $accountIdentifier));
+        $output = $this->query->execute(new GetAccountListeningContentsInput($accountIdentifier));
 
         return $output === null ? new JsonResponse([], 404) : new JsonResponse(['items' => $output->items()]);
     }
